@@ -153,6 +153,18 @@
     display:flex;align-items:center;justify-content:center;gap:5px;min-height:26px;
   }
   .hint b{color:var(--pop);font-weight:800}
+  .hint{flex-wrap:wrap;gap:5px}
+  .hpill{
+    display:inline-flex;align-items:center;gap:3px;height:24px;padding:0 8px;border-radius:99px;
+    font-size:11px;font-weight:850;font-variant-numeric:tabular-nums;letter-spacing:-.02em;
+  }
+  .hpill i{font-style:normal;font-size:10px;opacity:.75;font-weight:800}
+  .hpill.sky{background:#E8F2FF;color:#1E6FD0}
+  .hpill.pink{background:#FFEAF2;color:#D63E7A}
+  .hpill.sun{background:#FFF3D2;color:#A97A08}
+  .hpill.mint{background:#E4FAF3;color:#0E8A69}
+  .hunit{font-size:10px;font-weight:750;color:var(--faint)}
+  .hinfo{font-size:11.5px;font-weight:750;color:var(--ink2)}
   .hint .cancel{
     border:0;background:#FFEEF0;color:#E03050;font-size:11px;font-weight:800;
     padding:5px 9px;border-radius:99px;cursor:pointer;
@@ -1078,7 +1090,7 @@
     }
     c.restore();
 
-    const showLabel = wpx > 44*fs && dpx > 24*fs;
+    const showLabel = wpx > 38*fs && dpx > 22*fs;
     if(showLabel){
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -1698,6 +1710,7 @@
   }
 
   function renderMeasure(){
+    renderHint();
     const body = $('#measureBody');
     const A = analyze();
     const it = selectedItem();
@@ -1852,13 +1865,38 @@
     renderLayouts();
     renderMeasure();
     $('#layoutCount').textContent = loadLayouts().length + '개 저장';
-    $('#hint').innerHTML = pending
-      ? ('벽을 탭하면 ' + (pending === 'door' ? '문' : pending === 'window' ? '창문' : '콘센트') + '(이) 놓여요 <button class="cancel" id="cancelPending">취소</button>')
-      : '가구를 탭해 고르고 끌면 옮겨져요';
+    renderHint();
+  }
+
+  function renderHint(){
+    const h = $('#hint');
+    if(!h) return;
     if(pending){
-      const btn = $('#cancelPending');
-      if(btn) btn.addEventListener('click', () => { pending = null; updatePendingUI(); syncAll(); });
+      h.innerHTML = '벽을 탭하면 ' + (pending === 'door' ? '문' : pending === 'window' ? '창문' : '콘센트') +
+        '(이) 놓여요 <button class="cancel" id="cancelPending">취소</button>';
+      const b = $('#cancelPending');
+      if(b) b.addEventListener('click', () => { pending = null; updatePendingUI(); syncAll(); });
+      return;
     }
+    const it = selectedItem();
+    const f = selectedFixture();
+    if(it){
+      const g = gapsFor(it);
+      h.innerHTML =
+        '<span class="hpill sky"><i>←</i>' + fmt(g.walls.left) + '</span>' +
+        '<span class="hpill pink"><i>→</i>' + fmt(g.walls.right) + '</span>' +
+        '<span class="hpill sun"><i>↑</i>' + fmt(g.walls.top) + '</span>' +
+        '<span class="hpill mint"><i>↓</i>' + fmt(g.walls.bottom) + '</span>' +
+        '<span class="hunit">벽까지 cm</span>';
+      return;
+    }
+    if(f){
+      const nm = f.kind === 'door' ? '문' : f.kind === 'window' ? '창문' : '콘센트';
+      const wl = {top:'위쪽 벽', bottom:'아래쪽 벽', left:'왼쪽 벽', right:'오른쪽 벽'}[f.wall];
+      h.innerHTML = '<span class="hinfo">' + nm + ' · ' + wl + ' · 폭 ' + fmt(f.w) + 'cm</span>';
+      return;
+    }
+    h.innerHTML = '가구를 탭해 고르고 끌면 옮겨져요';
   }
 
   function renderPlanTools(){
