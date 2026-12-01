@@ -442,11 +442,7 @@
       <div class="canvas-wrap" id="canvasWrap">
         <canvas id="planCanvas" tabindex="0" aria-label="방 평면도. 가구를 탭해 선택하고 끌어서 옮길 수 있습니다."></canvas>
       </div>
-      <div class="plantools" id="planTools">
-        <button data-act="rot" title="90° 회전 (R)">↻<span>회전</span></button>
-        <button data-act="dup" title="복제 (D)">⧉<span>복제</span></button>
-        <button data-act="del" class="danger" title="삭제 (Delete)">🗑<span>삭제</span></button>
-      </div>
+      <div class="plantools" id="planTools"></div>
       <div class="hint" id="hint">가구를 탭해 고르고 끌면 옮겨져요</div>
     </section>
 
@@ -843,23 +839,25 @@
       const vOver = Math.min(b.y+b.h, ob.y+ob.h) - Math.max(b.y, ob.y);
       const hOver = Math.min(b.x+b.w, ob.x+ob.w) - Math.max(b.x, ob.x);
       if(vOver > 6){
+        const atY = (Math.max(b.y, ob.y) + Math.min(b.y + b.h, ob.y + ob.h)) / 2;
         if(ob.x + ob.w <= b.x + 0.5){
           const g = b.x - (ob.x + ob.w);
-          if(!nb.left || g < nb.left.gap) nb.left = {gap:g, name:o.name};
+          if(!nb.left || g < nb.left.gap) nb.left = {gap:g, name:o.name, at:atY};
         }
         if(ob.x >= b.x + b.w - 0.5){
           const g = ob.x - (b.x + b.w);
-          if(!nb.right || g < nb.right.gap) nb.right = {gap:g, name:o.name};
+          if(!nb.right || g < nb.right.gap) nb.right = {gap:g, name:o.name, at:atY};
         }
       }
       if(hOver > 6){
+        const atX = (Math.max(b.x, ob.x) + Math.min(b.x + b.w, ob.x + ob.w)) / 2;
         if(ob.y + ob.h <= b.y + 0.5){
           const g = b.y - (ob.y + ob.h);
-          if(!nb.top || g < nb.top.gap) nb.top = {gap:g, name:o.name};
+          if(!nb.top || g < nb.top.gap) nb.top = {gap:g, name:o.name, at:atX};
         }
         if(ob.y >= b.y + b.h - 0.5){
           const g = ob.y - (b.y + b.h);
-          if(!nb.bottom || g < nb.bottom.gap) nb.bottom = {gap:g, name:o.name};
+          if(!nb.bottom || g < nb.bottom.gap) nb.bottom = {gap:g, name:o.name, at:atX};
         }
       }
     }
@@ -1242,17 +1240,18 @@
       if(!nb) return;
       const gap = nb.gap;
       if(gap < 1) return;
+      const at = (nb.at === undefined) ? null : nb.at;
       if(side === 'left'){
-        const y = v.oy + (b.y+b.h/2)*s;
+        const y = v.oy + (at === null ? b.y+b.h/2 : at)*s;
         measureLine(c, v, v.ox + (b.x - gap)*s, y, v.ox + b.x*s, y, fmt(gap), PAL.nb);
       } else if(side === 'right'){
-        const y = v.oy + (b.y+b.h/2)*s;
+        const y = v.oy + (at === null ? b.y+b.h/2 : at)*s;
         measureLine(c, v, v.ox + (b.x+b.w)*s, y, v.ox + (b.x+b.w+gap)*s, y, fmt(gap), PAL.nb);
       } else if(side === 'top'){
-        const x = v.ox + (b.x+b.w/2)*s;
+        const x = v.ox + (at === null ? b.x+b.w/2 : at)*s;
         measureLine(c, v, x, v.oy + (b.y-gap)*s, x, v.oy + b.y*s, fmt(gap), PAL.nb);
       } else {
-        const x = v.ox + (b.x+b.w/2)*s;
+        const x = v.ox + (at === null ? b.x+b.w/2 : at)*s;
         measureLine(c, v, x, v.oy + (b.y+b.h)*s, x, v.oy + (b.y+b.h+gap)*s, fmt(gap), PAL.nb);
       }
     };
@@ -1847,7 +1846,7 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     $('#btnUndo').disabled = history.length === 0;
-    $('#planTools').classList.toggle('show', !!selectedItem());
+    renderPlanTools();
     renderPresets();
     renderFixtureChips();
     renderLayouts();
@@ -1860,6 +1859,32 @@
       const btn = $('#cancelPending');
       if(btn) btn.addEventListener('click', () => { pending = null; updatePendingUI(); syncAll(); });
     }
+  }
+
+  function renderPlanTools(){
+    const wrap = $('#planTools');
+    if(!wrap) return;
+    const it = selectedItem();
+    const f = selectedFixture();
+    let html = '';
+    if(it){
+      html = '<button data-act="rot" title="90° 회전 (R)">↻<span>회전</span></button>' +
+             '<button data-act="dup" title="복제 (D)">⧉<span>복제</span></button>' +
+             '<button data-act="del" class="danger" title="삭제 (Delete)">🗑<span>삭제</span></button>';
+    } else if(f && f.kind === 'door'){
+      html = '<button data-act="fdoor" title="여닫이/미닫이 전환">' + (f.door === 'sliding' ? '↔' : '⤢') +
+               '<span>' + (f.door === 'sliding' ? '미닫이' : '여닫이') + '</span></button>' +
+             (f.door === 'sliding' ? '' :
+               '<button data-act="fswing" title="안쪽/바깥쪽 전환">' + (f.swing === 'out' ? '↗' : '↙') +
+               '<span>' + (f.swing === 'out' ? '바깥쪽' : '안쪽') + '</span></button>') +
+             '<button data-act="del" class="danger">🗑<span>삭제</span></button>';
+    } else if(f){
+      html = '<button data-act="fm" title="폭 줄이기">−<span>폭</span></button>' +
+             '<button data-act="fp" title="폭 늘리기">＋<span>폭</span></button>' +
+             '<button data-act="del" class="danger">🗑<span>삭제</span></button>';
+    }
+    wrap.innerHTML = html;
+    wrap.classList.toggle('show', !!html);
   }
 
   function renderPresets(){
@@ -2157,7 +2182,7 @@
   }
 
   function hitItem(p){
-    const tol = 7 / view.s;
+    const tol = 3.5 / view.s;
     for(let i = state.items.length - 1; i >= 0; i--){
       const it = state.items[i];
       const b = box(it);
@@ -2167,7 +2192,7 @@
   }
 
   function hitFixture(p){
-    const tol = 15 / view.s;
+    const tol = 12 / view.s;
     for(const f of state.fixtures){
       let x1, y1, x2, y2;
       if(f.wall === 'top' || f.wall === 'bottom'){
@@ -2189,14 +2214,14 @@
     const p = toRoom(ev);
     if(pending){ placeFixture(p); return; }
 
-    const f = hitFixture(p);
+    const it = hitItem(p);
+    const f = it ? null : hitFixture(p);
     if(f){
       sel = {kind:'fixture', id:f.id};
       dragInfo = {type:'fixture', id:f.id, before: JSON.stringify(persist()), moved:false, axis: (f.wall === 'top' || f.wall === 'bottom') ? 'x' : 'y'};
       fit(); syncAll();
       return;
     }
-    const it = hitItem(p);
     if(it){
       sel = {kind:'item', id:it.id};
       dragInfo = {
@@ -2417,9 +2442,21 @@
       const b = e.target.closest('[data-act]');
       if(!b) return;
       const a = b.dataset.act;
-      if(a === 'rot') rotateSel();
-      if(a === 'dup') duplicateSel();
-      if(a === 'del') deleteSel();
+      if(a === 'rot') return rotateSel();
+      if(a === 'dup') return duplicateSel();
+      if(a === 'del') return deleteSel();
+      if(a === 'fdoor'){
+        const f = selectedFixture();
+        if(f) editFixture('door', f.door === 'sliding' ? 'swing' : 'sliding');
+        return;
+      }
+      if(a === 'fswing'){
+        const f = selectedFixture();
+        if(f) editFixture('swing', f.swing === 'out' ? 'in' : 'out');
+        return;
+      }
+      if(a === 'fm') return editFixture('w-');
+      if(a === 'fp') return editFixture('w+');
     });
 
     $('#measureBody').addEventListener('click', e => {
